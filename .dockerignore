@@ -1,0 +1,33 @@
+# Version-control metadata is never needed inside an image.
+.git
+.gitignore
+
+# Dependencies are installed reproducibly from package.json and bun.lock.
+node_modules
+
+# Never send local secrets or environment files into the build context.
+.env
+.env.*
+!.env.example
+
+# Generated output and test artifacts increase context and image size.
+dist
+coverage
+*.log
+
+# Local/editor/OS files.
+.DS_Store
+.idea
+.vscode
+*.swp
+
+# CI and documentation files are not runtime dependencies.
+Jenkinsfile
+README.md
+tests
+
+# Docker can read these files before applying .dockerignore; the application
+# image itself does not need to contain them.
+Dockerfile*
+compose*.yml
+docker-compose*.yml

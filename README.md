@@ -61,3 +61,28 @@ bun run typecheck
 ```
 
 Automated tests use an in-memory store and do not need MongoDB credentials.
+
+## Docker image
+
+`Dockerfile` is the simple single-stage learning version. Environment values are
+provided only when the container runs.
+
+```bash
+docker build --tag food-backend:local .
+docker run --rm \
+  --publish 3000:3000 \
+  --env USE_IN_MEMORY_DB=true \
+  food-backend:local
+```
+
+Build the separate multi-stage example with:
+
+```bash
+docker build \
+  --file Dockerfile.multistage \
+  --tag food-backend:multistage \
+  .
+```
+
+Use a protected runtime secret source for `MONGODB_URI`; never build it into the
+image or commit it to Git.

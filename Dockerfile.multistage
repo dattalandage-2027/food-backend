@@ -1,0 +1,34 @@
+# Stage 1: Bun installs dependencies and bundles the TypeScript backend.
+FROM oven/bun:1.4.4-alpine AS build
+
+# WORKDIR selects /app inside the build stage.
+WORKDIR /app
+
+# COPY moves dependency files first so installation can be cached.
+COPY package.json bun.lock ./
+
+# RUN installs dependencies exactly as recorded in bun.lock.
+RUN bun install --frozen-lockfile
+
+# COPY moves TypeScript source into the build stage.
+COPY src ./src
+
+# RUN performs the real build and creates /app/dist/server.js.
+RUN bun run build
+
+# Stage 2: start with a clean Bun runtime image.
+FROM oven/bun:1.4.4-alpine AS runtime
+
+# WORKDIR selects /app inside the runtime image.
+WORKDIR /app
+
+# COPY --from=build copies only the bundled server artifact.
+COPY --from=build /app/dist/server.js ./server.js
+
+# EXPOSE documents port 3000; it does not publish the port.
+EXPOSE 3000
+
+# PORT, MONGODB_URI, MONGODB_DATABASE, and CORS_ORIGIN are supplied with
+# docker run -e/--env-file or by Kubernetes. They are not stored in this image.
+# CMD starts the bundled backend.
+CMD ["bun", "server.js"]

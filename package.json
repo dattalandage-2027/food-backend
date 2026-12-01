@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "bun --hot src/index.ts",
     "start": "bun src/index.ts",
+    "build": "bun build src/index.ts --target=bun --outfile=dist/server.js",
+    "start:prod": "bun dist/server.js",
     "test": "bun test",
     "test:ci": "bun test --coverage",
     "typecheck": "bunx tsc --noEmit"
