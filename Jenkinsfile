@@ -1,27 +1,111 @@
 pipeline {
   agent {
-    docker { image 'oven/bun:1.4.4' }
+    label 'docker-ci'
+  }
+
+  triggers {
+    githubPush()
   }
 
   options {
     timestamps()
     disableConcurrentBuilds()
+    skipDefaultCheckout(true)
+    buildDiscarder(logRotator(numToKeepStr: '20'))
+  }
+
+  environment {
+    IMAGE_NAME = 'food-backend'
   }
 
   stages {
-    stage('Install') {
-      steps { sh 'bun install --frozen-lockfile' }
+    stage('Checkout') {
+      steps {
+        deleteDir()
+        checkout scm
+        script {
+          if (env.GIT_BRANCH && env.GIT_BRANCH != 'origin/dev' && env.GIT_BRANCH != 'dev') {
+            error("This CI job accepts only the dev branch. Received: ${env.GIT_BRANCH}")
+          }
+
+          env.IMAGE_TAG = sh(
+            script: 'git rev-parse --short=12 HEAD',
+            returnStdout: true
+          ).trim()
+          env.IMAGE_REF = "${env.IMAGE_NAME}:${env.IMAGE_TAG}"
+          currentBuild.description = env.IMAGE_REF
+        }
+      }
     }
-    stage('Typecheck') {
-      steps { sh 'bun run typecheck' }
+
+    stage('Install Dependencies') {
+      agent {
+        docker {
+          image 'oven/bun:1.4.4'
+          args '--user root --env HOME=/tmp'
+          reuseNode true
+        }
+      }
+      steps {
+        sh 'bun install --frozen-lockfile'
+      }
     }
-    stage('Test') {
-      environment { USE_IN_MEMORY_DB = 'true' }
-      steps { sh 'bun run test:ci' }
+
+    stage('Unit Tests') {
+      agent {
+        docker {
+          image 'oven/bun:1.4.4'
+          args '--user root --env HOME=/tmp --env USE_IN_MEMORY_DB=true'
+          reuseNode true
+        }
+      }
+      steps {
+        sh 'bun run test:ci'
+      }
     }
+
+    stage('Type Check') {
+      agent {
+        docker {
+          image 'oven/bun:1.4.4'
+          args '--user root --env HOME=/tmp'
+          reuseNode true
+        }
+      }
+      steps {
+        sh 'bun run typecheck'
+      }
+    }
+
+    stage('Build Application') {
+      agent {
+        docker {
+          image 'oven/bun:1.4.4'
+          args '--user root --env HOME=/tmp'
+          reuseNode true
+        }
+      }
+      steps {
+        sh 'bun run build'
+      }
+    }
+
+    stage('Docker Build') {
+      steps {
+        sh '''
+          docker build \
+            --file Dockerfile.multistage \
+            --tag "$IMAGE_REF" \
+            .
+        '''
+      }
+    }
+
   }
 
   post {
-    always { archiveArtifacts artifacts: 'coverage/**', allowEmptyArchive: true }
+    success {
+      echo "CI completed successfully. Local image: ${env.IMAGE_REF}"
+    }
   }
 }
