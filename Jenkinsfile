@@ -140,6 +140,7 @@ pipeline {
               --env SONAR_HOST_URL="$SONAR_HOST_URL" \
               --env SONAR_TOKEN="$SONAR_AUTH_TOKEN" \
               --env SONAR_USER_HOME=/tmp/.sonar \
+              --env SCANNER_WORKDIR_PATH=/usr/src/.scannerwork \
               sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0 \
               -Dsonar.projectVersion="$BUILD_NUMBER"
           '''
