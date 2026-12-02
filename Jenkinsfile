@@ -17,6 +17,7 @@ pipeline {
 
   environment {
     IMAGE_NAME = 'food-backend'
+    TRIVY_IMAGE = 'aquasec/trivy:0.77.0'
   }
 
   stages {
@@ -51,6 +52,49 @@ pipeline {
           env.IMAGE_REF = "${env.IMAGE_NAME}:${env.IMAGE_TAG}"
           currentBuild.description = env.IMAGE_REF
         }
+      }
+    }
+
+    stage('Source Security Scan') {
+      steps {
+        sh '''
+          set +x
+          echo 'Trivy source scan summary:'
+
+          docker run --rm \
+            --volume "$WORKSPACE:/workspace:ro" \
+            --volume trivy-cache:/root/.cache/ \
+            "$TRIVY_IMAGE" fs \
+            --quiet \
+            --scanners vuln,misconfig,secret \
+            --severity LOW,HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 0 \
+            --format template \
+            --template '@/workspace/.jenkins/trivy-summary.tpl' \
+            /workspace
+
+          gate_status=0
+          docker run --rm \
+            --volume "$WORKSPACE:/workspace:ro" \
+            --volume trivy-cache:/root/.cache/ \
+            "$TRIVY_IMAGE" fs \
+            --quiet \
+            --scanners vuln,misconfig,secret \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            --format template \
+            --template '@/workspace/.jenkins/trivy-summary.tpl' \
+            /workspace > /dev/null || gate_status=$?
+
+          if [ "$gate_status" -ne 0 ]; then
+            echo 'FAILED: Trivy found HIGH or CRITICAL source findings.'
+            exit 1
+          fi
+
+          echo 'PASSED: No blocking source findings.'
+        '''
       }
     }
 
@@ -93,6 +137,51 @@ pipeline {
             --file Dockerfile.multistage \
             --tag "$IMAGE_REF" \
             .
+        '''
+      }
+    }
+
+    stage('Container Image Scan') {
+      steps {
+        sh '''
+          set +x
+          echo 'Trivy container image scan summary:'
+
+          docker run --rm \
+            --volume /var/run/docker.sock:/var/run/docker.sock \
+            --volume "$WORKSPACE:/workspace:ro" \
+            --volume trivy-cache:/root/.cache/ \
+            "$TRIVY_IMAGE" image \
+            --quiet \
+            --scanners vuln,misconfig \
+            --severity LOW,HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 0 \
+            --format template \
+            --template '@/workspace/.jenkins/trivy-summary.tpl' \
+            "$IMAGE_REF"
+
+          gate_status=0
+          docker run --rm \
+            --volume /var/run/docker.sock:/var/run/docker.sock \
+            --volume "$WORKSPACE:/workspace:ro" \
+            --volume trivy-cache:/root/.cache/ \
+            "$TRIVY_IMAGE" image \
+            --quiet \
+            --scanners vuln,misconfig \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            --format template \
+            --template '@/workspace/.jenkins/trivy-summary.tpl' \
+            "$IMAGE_REF" > /dev/null || gate_status=$?
+
+          if [ "$gate_status" -ne 0 ]; then
+            echo 'FAILED: Trivy found HIGH or CRITICAL container image findings.'
+            exit 1
+          fi
+
+          echo 'PASSED: No blocking container image findings.'
         '''
       }
     }

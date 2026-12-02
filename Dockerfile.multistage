@@ -23,12 +23,15 @@ FROM oven/bun:1.4.4-alpine AS runtime
 WORKDIR /app
 
 # COPY --from=build copies only the bundled server artifact.
-COPY --from=build /app/dist/server.js ./server.js
+COPY --from=build --chown=bun:bun /app/dist/server.js ./server.js
 
 # EXPOSE documents port 3000; it does not publish the port.
 EXPOSE 3000
 
 # PORT, MONGODB_URI, MONGODB_DATABASE, and CORS_ORIGIN are supplied with
 # docker run -e/--env-file or by Kubernetes. They are not stored in this image.
+# USER prevents the production server from running as root.
+USER bun
+
 # CMD starts the bundled backend.
 CMD ["bun", "server.js"]

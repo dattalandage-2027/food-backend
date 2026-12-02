@@ -21,5 +21,8 @@ RUN bun run build
 # EXPOSE documents port 3000; it does not publish the port.
 EXPOSE 3000
 
+# USER prevents the application from running as root.
+USER bun
+
 # CMD runs the bundled server artifact.
 CMD ["bun", "dist/server.js"]
