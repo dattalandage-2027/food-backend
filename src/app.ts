@@ -3,7 +3,12 @@ import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { z } from "zod";
 import type { FoodStore } from "./store";
-import type { Order, Payment, Reservation } from "./types";
+import type { Contact, Order, Payment, Reservation } from "./types";
+
+const contactSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.email().max(254)
+});
 
 const orderSchema = z.object({
   customerName: z.string().min(2),
@@ -27,11 +32,23 @@ export function createApp(store: FoodStore) {
   const app = new Hono();
 
   app.use("*", logger());
-  app.use("/api/*", cors({ origin: process.env.CORS_ORIGIN ?? "http://localhost:5173" }));
+  app.use("/api/*", cors({ origin: process.env.CORS_ORIGIN ?? "*" }));
 
   app.get("/health", (c) => c.json({ status: "ok", service: "food-backend" }));
 
   app.get("/api/restaurants", async (c) => c.json({ data: await store.listRestaurants() }));
+
+  app.post("/api/contacts", async (c) => {
+    const parsed = contactSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "Invalid contact details" }, 400);
+    const contact: Contact = {
+      id: crypto.randomUUID(),
+      ...parsed.data,
+      createdAt: new Date().toISOString()
+    };
+    await store.createContact(contact);
+    return c.json({ data: { id: contact.id } }, 201);
+  });
 
   app.get("/api/restaurants/:id", async (c) => {
     const restaurant = await store.getRestaurant(c.req.param("id"));

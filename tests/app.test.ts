@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../src/app";
 import { MemoryFoodStore } from "../src/store";
+import type { Contact } from "../src/types";
 
 describe("food backend API", () => {
   let app: ReturnType<typeof createApp>;
@@ -64,5 +65,40 @@ describe("food backend API", () => {
       body: JSON.stringify({ ...payload, restaurantId: "green-bowl" })
     });
     expect(invalid.status).toBe(400);
+  });
+
+  test("saves contact details and accepts browser POSTs from any origin", async () => {
+    const store = new MemoryFoodStore();
+    let saved: Contact | undefined;
+    store.createContact = async (contact) => { saved = contact; return contact; };
+    const previousOrigin = process.env.CORS_ORIGIN;
+    process.env.CORS_ORIGIN = "*";
+    try {
+      const contactApp = createApp(store);
+      const preflight = await contactApp.request("/api/contacts", {
+        method: "OPTIONS",
+        headers: { origin: "https://example.com", "access-control-request-method": "POST" }
+      });
+      expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
+
+      const response = await contactApp.request("/api/contacts", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://example.com" },
+        body: JSON.stringify({ name: "Test User", email: "test@example.com" })
+      });
+      expect(response.status).toBe(201);
+      expect(saved).toMatchObject({ name: "Test User", email: "test@example.com" });
+      expect((await response.json()).data.id).toBe(saved?.id);
+
+      const invalid = await contactApp.request("/api/contacts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "A", email: "invalid" })
+      });
+      expect(invalid.status).toBe(400);
+    } finally {
+      if (previousOrigin === undefined) delete process.env.CORS_ORIGIN;
+      else process.env.CORS_ORIGIN = previousOrigin;
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { MongoClient, type Collection, type Db } from "mongodb";
 import { menuItems as seedMenuItems, restaurants as seedRestaurants } from "./data";
-import type { MenuItem, Order, Payment, Reservation, Restaurant } from "./types";
+import type { Contact, MenuItem, Order, Payment, Reservation, Restaurant } from "./types";
 
 export interface FoodStore {
   listRestaurants(): Promise<Restaurant[]>;
@@ -15,6 +15,7 @@ export interface FoodStore {
   updatePayment(payment: Payment): Promise<Payment>;
   createReservation(reservation: Reservation): Promise<Reservation>;
   getReservation(id: string): Promise<Reservation | null>;
+  createContact(contact: Contact): Promise<Contact>;
 }
 
 export class MemoryFoodStore implements FoodStore {
@@ -23,6 +24,7 @@ export class MemoryFoodStore implements FoodStore {
   private readonly orders = new Map<string, Order>();
   private readonly payments = new Map<string, Payment>();
   private readonly reservations = new Map<string, Reservation>();
+  private readonly contacts = new Map<string, Contact>();
 
   async listRestaurants() { return this.restaurantData; }
   async getRestaurant(id: string) { return this.restaurantData.find((item) => item.id === id) ?? null; }
@@ -36,6 +38,7 @@ export class MemoryFoodStore implements FoodStore {
   async updatePayment(payment: Payment) { this.payments.set(payment.id, payment); return payment; }
   async createReservation(reservation: Reservation) { this.reservations.set(reservation.id, reservation); return reservation; }
   async getReservation(id: string) { return this.reservations.get(id) ?? null; }
+  async createContact(contact: Contact) { this.contacts.set(contact.id, contact); return contact; }
 }
 
 export class MongoFoodStore implements FoodStore {
@@ -44,6 +47,7 @@ export class MongoFoodStore implements FoodStore {
   private readonly orders: Collection<Order>;
   private readonly payments: Collection<Payment>;
   private readonly reservations: Collection<Reservation>;
+  private readonly contacts: Collection<Contact>;
 
   constructor(db: Db) {
     this.restaurants = db.collection<Restaurant>("restaurants");
@@ -51,6 +55,7 @@ export class MongoFoodStore implements FoodStore {
     this.orders = db.collection<Order>("orders");
     this.payments = db.collection<Payment>("payments");
     this.reservations = db.collection<Reservation>("reservations");
+    this.contacts = db.collection<Contact>("contacts");
   }
 
   async seed() {
@@ -70,6 +75,7 @@ export class MongoFoodStore implements FoodStore {
   async updatePayment(payment: Payment) { await this.payments.replaceOne({ id: payment.id }, payment); return payment; }
   async createReservation(reservation: Reservation) { await this.reservations.insertOne(reservation); return reservation; }
   async getReservation(id: string) { return this.reservations.findOne({ id }, { projection: { _id: 0 } }); }
+  async createContact(contact: Contact) { await this.contacts.insertOne(contact); return contact; }
 }
 
 let client: MongoClient | undefined;

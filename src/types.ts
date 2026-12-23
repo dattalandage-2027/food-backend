@@ -62,3 +62,10 @@ export type Reservation = {
   status: "confirmed";
   createdAt: string;
 };
+
+export type Contact = {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+};

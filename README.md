@@ -42,6 +42,7 @@ The API runs at `http://localhost:3000`. MongoDB is seeded with demo restaurants
 
 - `GET /health`
 - `GET /api/restaurants`
+- `POST /api/contacts` — accepts `{ "name": "...", "email": "..." }` and saves it in MongoDB's `contacts` collection
 - `GET /api/restaurants/:id/menu`
 - `POST /api/orders`
 - `GET /api/orders/:id`
@@ -52,6 +53,8 @@ The API runs at `http://localhost:3000`. MongoDB is seeded with demo restaurants
 - `GET /api/dineout/reservations/:id`
 
 Payment endpoints are intentionally dummy-only and never charge real money.
+Set `CORS_ORIGIN=*` to allow browser requests from any origin; the production
+GitOps Deployment uses this value.
 
 ## Tests
 
