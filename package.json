@@ -9,7 +9,7 @@
     "build": "bun build src/index.ts --target=bun --outfile=dist/server.js",
     "start:prod": "bun dist/server.js",
     "test": "bun test",
-    "test:ci": "bun test --coverage",
+    "test:ci": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov",
     "typecheck": "bunx tsc --noEmit"
   },
   "dependencies": {

@@ -120,6 +120,7 @@ pipeline {
           }
           steps {
             sh 'bun run test:ci'
+            sh 'test -s coverage/lcov.info'
           }
         }
 
