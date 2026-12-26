@@ -15,7 +15,7 @@ export function newTrace(parent: string | undefined) {
   return { traceId, parentSpanId, spanId };
 }
 
-export function recordHttpSpan(input: { traceId: string; parentSpanId?: string; spanId: string; route: string; method: string; status: number; requestId: string; startTimeUnixNano: bigint; endTimeUnixNano: bigint }) {
+export function recordHttpSpan(input: { traceId: string; parentSpanId?: string; spanId: string; route: string; method: string; status: number; requestId: string; clientIp: string | null; startTimeUnixNano: bigint; endTimeUnixNano: bigint }) {
   if (!process.env.OTEL_EXPORTER_OTLP_ENDPOINT) return;
   if (queue.length >= 1000) { dropped++; return; }
   queue.push({
@@ -23,7 +23,7 @@ export function recordHttpSpan(input: { traceId: string; parentSpanId?: string; 
     ...(input.parentSpanId ? { parentSpanId: input.parentSpanId } : {}),
     name: `${input.method} ${input.route}`, kind: 2,
     startTimeUnixNano: String(input.startTimeUnixNano), endTimeUnixNano: String(input.endTimeUnixNano),
-    attributes: [attribute('http.route', input.route), attribute('http.request.method', input.method), attribute('http.response.status_code', input.status), attribute('app.request_id', input.requestId)],
+    attributes: [attribute('http.route', input.route), attribute('http.request.method', input.method), attribute('http.response.status_code', input.status), attribute('app.request_id', input.requestId), ...(input.clientIp ? [attribute('app.observed_ip', input.clientIp)] : [])],
     status: { code: input.status >= 500 ? 2 : 1 }
   });
   if (queue.length >= 50) void flushTraces();

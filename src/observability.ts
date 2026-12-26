@@ -25,14 +25,15 @@ export const observeRequests: MiddlewareHandler = async (c, next) => {
     const method = c.req.method;
     const status = String(c.res.status);
     const key = JSON.stringify([route, method, status]);
+    const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
+    const ip = c.req.header('x-real-ip') || forwarded || null;
+    const ipSource = c.req.header('x-real-ip') ? 'x-real-ip' : forwarded ? 'x-forwarded-for' : null;
     const metric = metrics.get(key) || { count: 0, sum: 0, buckets: buckets.map(() => 0) };
     metric.count++; metric.sum += duration;
     buckets.forEach((bucket, i) => { if (duration <= bucket) metric.buckets[i]++; });
     metrics.set(key, metric);
-    recordHttpSpan({ ...trace, route, method, status: Number(status), requestId, startTimeUnixNano, endTimeUnixNano: startTimeUnixNano + BigInt(Math.round(duration * 1e9)) });
-    const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
-    const ip = c.req.header('x-real-ip') || forwarded || null;
-    console.log(JSON.stringify({ timestamp: new Date().toISOString(), level: status.startsWith('5') ? 'error' : 'info', event: 'http_request', service: 'food-backend', request_id: requestId, trace_id: trace.traceId, method, route, status: Number(status), duration_ms: Math.round(duration * 1000), client_ip: ip }));
+    recordHttpSpan({ ...trace, route, method, status: Number(status), requestId, clientIp: ip, startTimeUnixNano, endTimeUnixNano: startTimeUnixNano + BigInt(Math.round(duration * 1e9)) });
+    console.log(JSON.stringify({ timestamp: new Date().toISOString(), level: status.startsWith('5') ? 'error' : 'info', event: 'http_request', service: 'food-backend', request_id: requestId, trace_id: trace.traceId, method, route, status: Number(status), duration_ms: Number((duration * 1000).toFixed(3)), client_ip: ip, client_ip_source: ipSource }));
   }
 };
 
