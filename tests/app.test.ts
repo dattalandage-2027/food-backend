@@ -21,6 +21,16 @@ describe("food backend API", () => {
     expect(body.data.length).toBeGreaterThanOrEqual(4);
   });
 
+  test("exports low-cardinality route metrics and request IDs", async () => {
+    const response = await app.request("/api/restaurants/spice-route");
+    expect(response.headers.get("x-request-id")).toBeTruthy();
+    expect(response.headers.get("traceparent")).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+    const metrics = await (await app.request("/metrics")).text();
+    expect(metrics).toContain('food_http_requests_total{route="/api/restaurants/:id",method="GET",status="200"}');
+    expect(metrics).not.toContain('route="/api/restaurants/spice-route"');
+    expect(metrics).not.toContain('client_ip=');
+  });
+
   test("creates an order and completes a dummy payment", async () => {
     const orderResponse = await app.request("/api/orders", {
       method: "POST",

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { logger } from "hono/logger";
+import { observeRequests, renderMetrics } from "./observability";
 import { z } from "zod";
 import type { FoodStore } from "./store";
 import type { Contact, Order, Payment, Reservation } from "./types";
@@ -31,10 +31,11 @@ const reservationSchema = z.object({
 export function createApp(store: FoodStore) {
   const app = new Hono();
 
-  app.use("*", logger());
+  app.use("*", observeRequests);
   app.use("/api/*", cors({ origin: process.env.CORS_ORIGIN ?? "*" }));
 
   app.get("/health", (c) => c.json({ status: "ok", service: "food-backend" }));
+  app.get("/metrics", (c) => c.text(renderMetrics(), 200, { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" }));
 
   app.get("/api/restaurants", async (c) => c.json({ data: await store.listRestaurants() }));
 
